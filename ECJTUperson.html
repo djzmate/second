@@ -78,7 +78,7 @@
     transition: background .35s ease, color .35s ease;
   }
 
-  /* ============ 卡片（不再限制高度，无内部滚动条） ============ */
+  /* ============ 卡片 ============ */
   .card {
     width: min(100%, 420px);
     background: var(--card-bg);
@@ -120,8 +120,8 @@
     box-shadow: 0 0 0 3px rgba(91,140,255,.25);
   }
 
+  /* ============ 通用按钮 ============ */
   button {
-    margin-top: 18px;
     width: 100%;
     padding: 14px;
     font-size: 17px;
@@ -143,6 +143,35 @@
     transition: background .2s, transform .08s;
   }
   button.ghost:hover { background: var(--ghost-hover); }
+
+  /* ============ 开始按钮 ============ */
+  #startBtn {
+    margin-top: 18px;
+    padding: 14px;
+    font-size: 17px;
+  }
+
+  /* ============ 移动端按钮（更小、次要、居中） ============ */
+  #mobileBtn {
+    display: block;
+    width: auto;
+    min-width: 130px;
+    max-width: 70%;
+    margin: 12px auto 0;
+    padding: 9px 18px;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: .5px;
+    border-radius: 10px;
+  }
+
+  .tip {
+    font-size: 12px;
+    color: var(--text-sub);
+    margin: 12px 0 0;
+    line-height: 1.5;
+    opacity: .9;
+  }
 
   .error {
     color: var(--error);
@@ -183,6 +212,22 @@
     letter-spacing: .5px;
   }
 
+  /* ============ 「就Ta了」按钮 ============ */
+  .stop-btn {
+    margin-top: 16px;
+    padding: 16px;
+    font-size: 19px;
+    letter-spacing: 3px;
+    box-shadow: 0 8px 24px rgba(91,140,255,.35);
+  }
+
+  /* ============ 重新设置按钮 ============ */
+  #resetBtn {
+    margin-top: 10px;
+    padding: 11px;
+    font-size: 14px;
+  }
+
   .hidden { display: none; }
 
   /* ============ 主题切换按钮 ============ */
@@ -207,6 +252,7 @@
     transition: background .25s, border-color .25s, transform .15s;
     z-index: 20;
     padding: 0;
+    margin: 0;
   }
   .theme-toggle:hover { transform: scale(1.06); }
   .theme-toggle:active { transform: scale(.94); }
@@ -240,10 +286,14 @@
     .sub { font-size: 12px; margin-bottom: 10px; }
     label { font-size: 13px; margin-bottom: 6px; }
     input[type=number] { padding: 9px 12px; font-size: 17px; }
-    button { margin-top: 10px; padding: 10px; font-size: 15px; }
+    #startBtn { margin-top: 10px; padding: 10px; font-size: 15px; }
+    #mobileBtn { margin-top: 8px; padding: 6px 14px; font-size: 12px; min-width: 110px; }
+    .tip { font-size: 11px; margin-top: 6px; }
     .error { margin: 4px 0 0; min-height: 14px; font-size: 12px; }
     .display { min-height: 62px; font-size: clamp(34px, 13vh, 58px); }
     .hint { margin: 6px 0 0; min-height: 16px; font-size: 12px; }
+    .stop-btn { margin-top: 8px; padding: 11px; font-size: 16px; }
+    #resetBtn { margin-top: 6px; padding: 8px; font-size: 13px; }
     .theme-toggle { width: 38px; height: 38px; font-size: 17px; }
     .signature { font-size: 10px; }
   }
@@ -252,6 +302,12 @@
   @media (max-width: 360px) {
     .card { padding: 22px 16px 24px; border-radius: 16px; }
     h1 { font-size: 18px; }
+    #mobileBtn { min-width: 120px; padding: 8px 14px; font-size: 12px; }
+  }
+
+  /* 矮竖屏（如小手机横屏方向但竖着的极端情况） */
+  @media (max-height: 480px) and (orientation: portrait) {
+    body { align-items: flex-start; padding-top: 20px; }
   }
 </style>
 </head>
@@ -264,20 +320,25 @@
 
 <div class="card">
   <h1>滚动随机数</h1>
-  <p class="sub">输入上限 · 滚动 · 空格定格</p>
+  <p class="sub">输入上限 · 滚动 · 定格出结果</p>
 
   <!-- 第一步：设置上限 -->
   <div id="setup">
     <label for="limitInput">滚动上限（1 ~ 99999）</label>
     <input id="limitInput" type="number" min="1" max="99999" value="32" autocomplete="off">
     <p class="error" id="error"></p>
+
     <button id="startBtn">开始</button>
+    <button id="mobileBtn" class="ghost" title="手机端使用：用「就Ta了」按钮定格">📱 移动端</button>
+
+    <p class="tip">💡 建议使用电脑操作，按空格定格</p>
   </div>
 
   <!-- 第二步：滚动区 -->
   <div id="rollArea" class="hidden">
     <div class="display" id="display">?</div>
     <p class="hint" id="hint">按空格停止</p>
+    <button id="stopBtn" class="stop-btn hidden">就Ta了</button>
     <button id="resetBtn" class="ghost hidden">重新设置</button>
   </div>
 </div>
@@ -294,13 +355,16 @@
   const display    = document.getElementById('display');
   const hintEl     = document.getElementById('hint');
   const startBtn   = document.getElementById('startBtn');
+  const mobileBtn  = document.getElementById('mobileBtn');
+  const stopBtn    = document.getElementById('stopBtn');
   const resetBtn   = document.getElementById('resetBtn');
   const themeBtn   = document.getElementById('themeBtn');
   const themeIcon  = document.getElementById('themeIcon');
   const root       = document.documentElement;
 
-  let state = 'idle';        // idle | rolling | stopping | done
+  let state = 'idle';          // idle | rolling | stopping | done
   let limit = 32;
+  let isMobileMode = false;    // 移动端模式：用「就Ta了」按钮定格
   let rollTimer = null;
 
   const sleep   = ms => new Promise(r => setTimeout(r, ms));
@@ -339,7 +403,7 @@
     rollTimer = setTimeout(rollLoop, 220 + Math.random() * 120);
   }
 
-  function startRoll() {
+  function startRoll(mobile) {
     const v = Number(limitInput.value);
     if (!Number.isInteger(v) || v < 1 || v > 99999) {
       errorEl.textContent = '请输入 1 ~ 99999 之间的整数';
@@ -347,19 +411,23 @@
     }
     errorEl.textContent = '';
     limit = v;
+    isMobileMode = !!mobile;
 
     state = 'rolling';
     setup.classList.add('hidden');
     rollArea.classList.remove('hidden');
     resetBtn.classList.add('hidden');
     display.classList.remove('final');
-    hintEl.textContent = '按空格停止';
+
+    // 只有移动端模式才显示「就Ta了」
+    stopBtn.classList.toggle('hidden', !isMobileMode);
+    hintEl.textContent = isMobileMode ? '点击「就Ta了」停止' : '按空格停止';
 
     clearTimeout(rollTimer);
     rollLoop();
   }
 
-  /* ================= 空格定格 ================= */
+  /* ================= 定格 ================= */
   async function stopRoll() {
     state = 'stopping';
     clearTimeout(rollTimer);
@@ -378,7 +446,7 @@
 
     show(randInt(limit), true);
     state = 'done';
-    hintEl.textContent = '按空格重新开始';
+    hintEl.textContent = isMobileMode ? '点击「就Ta了」重新开始' : '按空格重新开始';
     resetBtn.classList.remove('hidden');
   }
 
@@ -386,35 +454,47 @@
   function backToSetup() {
     clearTimeout(rollTimer);
     state = 'idle';
+    isMobileMode = false;
     rollArea.classList.add('hidden');
     setup.classList.remove('hidden');
     hintEl.textContent = '';
+    stopBtn.classList.add('hidden');
     limitInput.focus();
     limitInput.select();
   }
 
   /* ================= 事件 ================= */
-  startBtn.addEventListener('click', startRoll);
+  startBtn.addEventListener('click', () => startRoll(false));
+  mobileBtn.addEventListener('click', () => startRoll(true));
   resetBtn.addEventListener('click', backToSetup);
+
+  stopBtn.addEventListener('click', () => {
+    if (state === 'rolling') stopRoll();
+    else if (state === 'done') startRoll(isMobileMode);   // 同一上限重新滚
+  });
 
   limitInput.addEventListener('keydown', e => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      startRoll();
+      startRoll(false);        // 键盘回车 = 普通模式
     }
   });
 
   document.addEventListener('keydown', e => {
     if (e.code !== 'Space') return;
 
+    // 聚焦在输入框时，空格不触发定格
+    if (state === 'idle' && document.activeElement === limitInput) {
+      e.preventDefault();
+      return;
+    }
+
     if (state === 'rolling') {
       e.preventDefault();
       stopRoll();
     } else if (state === 'done') {
       e.preventDefault();
-      startRoll();          // 沿用同一上限，直接重新滚
-    } else if (state === 'idle') {
-      if (document.activeElement === limitInput) e.preventDefault();
+      startRoll(isMobileMode);   // 保留当前模式重新滚
     }
   });
 })();
