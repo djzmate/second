@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>滚动随机数 · 空格定格</title>
+<style>
+  /* ============ 主题变量 ============ */
+  :root {
+    --bg-1: #2b3a67;
+    --bg-2: #10131f;
+    --card-bg: rgba(255,255,255,.06);
+    --card-border: rgba(255,255,255,.12);
+    --card-shadow: rgba(0,0,0,.45);
+    --text: #eef1ff;
+    --text-sub: #9aa4c7;
+    --text-mid: #c3cbe8;
+    --input-bg: rgba(0,0,0,.28);
+    --input-border: rgba(255,255,255,.18);
+    --ghost-bg: rgba(255,255,255,.08);
+    --ghost-border: rgba(255,255,255,.18);
+    --ghost-text: #cfd6f0;
+    --ghost-hover: rgba(255,255,255,.14);
+    --error: #ff8080;
+    --accent-1: #5b8cff;
+    --accent-2: #8a5bff;
+    --grad-text-1: #7fb0ff;
+    --grad-text-2: #c58bff;
+    --toggle-bg: rgba(255,255,255,.08);
+    --toggle-border: rgba(255,255,255,.18);
+    --sign: rgba(255,255,255,.38);
+  }
+
+  [data-theme="light"] {
+    --bg-1: #dbe4ff;
+    --bg-2: #f4f6fc;
+    --card-bg: rgba(255,255,255,.76);
+    --card-border: rgba(120,140,200,.20);
+    --card-shadow: rgba(80,100,170,.18);
+    --text: #1c2340;
+    --text-sub: #6b7699;
+    --text-mid: #45517a;
+    --input-bg: rgba(255,255,255,.9);
+    --input-border: rgba(120,140,200,.32);
+    --ghost-bg: rgba(90,110,180,.08);
+    --ghost-border: rgba(90,110,180,.22);
+    --ghost-text: #45517a;
+    --ghost-hover: rgba(90,110,180,.16);
+    --error: #d6336c;
+    --accent-1: #4f7cff;
+    --accent-2: #8a5bff;
+    --grad-text-1: #3f6fff;
+    --grad-text-2: #8a4bff;
+    --toggle-bg: rgba(255,255,255,.75);
+    --toggle-border: rgba(90,110,180,.22);
+    --sign: rgba(60,75,120,.45);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(circle at 30% 20%, var(--bg-1), var(--bg-2) 70%);
+    color: var(--text);
+    padding:
+      max(16px, env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+    overflow-x: hidden;
+    transition: background .35s ease, color .35s ease;
+  }
+
+  /* ============ 卡片（不再限制高度，无内部滚动条） ============ */
+  .card {
+    width: min(100%, 420px);
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 20px;
+    padding: 28px 24px 32px;
+    box-shadow: 0 20px 50px var(--card-shadow);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    text-align: center;
+    transition: background .35s ease, border-color .35s ease, box-shadow .35s ease;
+  }
+
+  h1 { font-size: 20px; margin: 0 0 6px; letter-spacing: 1px; }
+  .sub { font-size: 13px; color: var(--text-sub); margin: 0 0 22px; }
+
+  /* ============ 表单 ============ */
+  label {
+    display: block;
+    font-size: 14px;
+    color: var(--text-mid);
+    margin-bottom: 10px;
+  }
+
+  input[type=number] {
+    width: 100%;
+    padding: 14px 16px;
+    font-size: 22px;
+    text-align: center;
+    border-radius: 12px;
+    border: 1px solid var(--input-border);
+    background: var(--input-bg);
+    color: var(--text);
+    outline: none;
+    transition: border-color .2s, box-shadow .2s, background .35s ease, color .35s ease;
+  }
+  input[type=number]:focus {
+    border-color: var(--accent-1);
+    box-shadow: 0 0 0 3px rgba(91,140,255,.25);
+  }
+
+  button {
+    margin-top: 18px;
+    width: 100%;
+    padding: 14px;
+    font-size: 17px;
+    font-weight: 600;
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+    transition: transform .08s, filter .2s;
+  }
+  button:hover { filter: brightness(1.1); }
+  button:active { transform: scale(.98); }
+
+  button.ghost {
+    background: var(--ghost-bg);
+    border: 1px solid var(--ghost-border);
+    color: var(--ghost-text);
+    transition: background .2s, transform .08s;
+  }
+  button.ghost:hover { background: var(--ghost-hover); }
+
+  .error {
+    color: var(--error);
+    font-size: 13px;
+    min-height: 18px;
+    margin: 8px 0 0;
+  }
+
+  /* ============ 数字显示 ============ */
+  .display {
+    font-size: clamp(52px, 16vmin, 84px);
+    font-weight: 800;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(135deg, var(--grad-text-1), var(--grad-text-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    min-height: 104px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: filter .25s;
+  }
+  .display.pop { animation: pop .18s ease-out; }
+  .display.final { filter: drop-shadow(0 0 18px rgba(138,91,255,.65)); }
+
+  @keyframes pop {
+    from { transform: scale(1.22); }
+    to   { transform: scale(1); }
+  }
+
+  .hint {
+    font-size: 13px;
+    color: var(--text-sub);
+    min-height: 20px;
+    margin: 12px 0 0;
+    letter-spacing: .5px;
+  }
+
+  .hidden { display: none; }
+
+  /* ============ 主题切换按钮 ============ */
+  .theme-toggle {
+    position: fixed;
+    top: max(14px, env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+    line-height: 1;
+    border-radius: 50%;
+    cursor: pointer;
+    background: var(--toggle-bg);
+    border: 1px solid var(--toggle-border);
+    color: var(--text);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 6px 18px var(--card-shadow);
+    transition: background .25s, border-color .25s, transform .15s;
+    z-index: 20;
+    padding: 0;
+  }
+  .theme-toggle:hover { transform: scale(1.06); }
+  .theme-toggle:active { transform: scale(.94); }
+  .theme-toggle:focus-visible {
+    outline: 2px solid var(--accent-1);
+    outline-offset: 3px;
+  }
+
+  /* ============ 署名 ============ */
+  .signature {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    font-size: 11px;
+    letter-spacing: .3px;
+    color: var(--sign);
+    pointer-events: none;
+    user-select: none;
+    z-index: 15;
+    transition: color .35s ease;
+  }
+
+  /* ============ 手机横屏 / 低高度适配 ============ */
+  @media (orientation: landscape) and (max-height: 540px) {
+    .card {
+      width: min(100%, 520px);
+      padding: 14px 22px 16px;
+      border-radius: 16px;
+    }
+    h1 { font-size: 16px; margin-bottom: 2px; }
+    .sub { font-size: 12px; margin-bottom: 10px; }
+    label { font-size: 13px; margin-bottom: 6px; }
+    input[type=number] { padding: 9px 12px; font-size: 17px; }
+    button { margin-top: 10px; padding: 10px; font-size: 15px; }
+    .error { margin: 4px 0 0; min-height: 14px; font-size: 12px; }
+    .display { min-height: 62px; font-size: clamp(34px, 13vh, 58px); }
+    .hint { margin: 6px 0 0; min-height: 16px; font-size: 12px; }
+    .theme-toggle { width: 38px; height: 38px; font-size: 17px; }
+    .signature { font-size: 10px; }
+  }
+
+  /* 极窄竖屏 */
+  @media (max-width: 360px) {
+    .card { padding: 22px 16px 24px; border-radius: 16px; }
+    h1 { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 主题切换 -->
+<button class="theme-toggle" id="themeBtn" aria-label="切换主题">
+  <span id="themeIcon">☀️</span>
+</button>
+
+<div class="card">
+  <h1>滚动随机数</h1>
+  <p class="sub">输入上限 · 滚动 · 空格定格</p>
+
+  <!-- 第一步：设置上限 -->
+  <div id="setup">
+    <label for="limitInput">滚动上限（1 ~ 99999）</label>
+    <input id="limitInput" type="number" min="1" max="99999" value="32" autocomplete="off">
+    <p class="error" id="error"></p>
+    <button id="startBtn">开始</button>
+  </div>
+
+  <!-- 第二步：滚动区 -->
+  <div id="rollArea" class="hidden">
+    <div class="display" id="display">?</div>
+    <p class="hint" id="hint">按空格停止</p>
+    <button id="resetBtn" class="ghost hidden">重新设置</button>
+  </div>
+</div>
+
+<!-- 署名 -->
+<div class="signature">designed by DJZpromax &amp; DeepSeek</div>
+
+<script>
+(function () {
+  const setup      = document.getElementById('setup');
+  const rollArea   = document.getElementById('rollArea');
+  const limitInput = document.getElementById('limitInput');
+  const errorEl    = document.getElementById('error');
+  const display    = document.getElementById('display');
+  const hintEl     = document.getElementById('hint');
+  const startBtn   = document.getElementById('startBtn');
+  const resetBtn   = document.getElementById('resetBtn');
+  const themeBtn   = document.getElementById('themeBtn');
+  const themeIcon  = document.getElementById('themeIcon');
+  const root       = document.documentElement;
+
+  let state = 'idle';        // idle | rolling | stopping | done
+  let limit = 32;
+  let rollTimer = null;
+
+  const sleep   = ms => new Promise(r => setTimeout(r, ms));
+  const randInt = max => Math.floor(Math.random() * max) + 1;
+
+  /* ================= 主题 ================= */
+  function applyTheme(t) {
+    root.dataset.theme = t;
+    themeIcon.textContent = t === 'dark' ? '☀️' : '🌙';
+    themeBtn.setAttribute('aria-label',
+      t === 'dark' ? '切换到白日模式' : '切换到夜间模式');
+    try { localStorage.setItem('roll-theme', t); } catch (e) {}
+  }
+
+  let savedTheme = 'dark';
+  try { savedTheme = localStorage.getItem('roll-theme') || 'dark'; } catch (e) {}
+  applyTheme(savedTheme);
+
+  themeBtn.addEventListener('click', () => {
+    applyTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+  });
+
+  /* ================= 显示 ================= */
+  function show(n, isFinal) {
+    display.textContent = n;
+    display.classList.remove('pop');
+    void display.offsetWidth;          // 强制重排，重播动画
+    display.classList.add('pop');
+    display.classList.toggle('final', !!isFinal);
+  }
+
+  /* ================= 滚动 ================= */
+  function rollLoop() {
+    if (state !== 'rolling') return;
+    show(randInt(limit));
+    rollTimer = setTimeout(rollLoop, 220 + Math.random() * 120);
+  }
+
+  function startRoll() {
+    const v = Number(limitInput.value);
+    if (!Number.isInteger(v) || v < 1 || v > 99999) {
+      errorEl.textContent = '请输入 1 ~ 99999 之间的整数';
+      return;
+    }
+    errorEl.textContent = '';
+    limit = v;
+
+    state = 'rolling';
+    setup.classList.add('hidden');
+    rollArea.classList.remove('hidden');
+    resetBtn.classList.add('hidden');
+    display.classList.remove('final');
+    hintEl.textContent = '按空格停止';
+
+    clearTimeout(rollTimer);
+    rollLoop();
+  }
+
+  /* ================= 空格定格 ================= */
+  async function stopRoll() {
+    state = 'stopping';
+    clearTimeout(rollTimer);
+    hintEl.textContent = '';
+
+    // 逐渐减速，制造"停下"的仪式感
+    const delays = [150, 210, 280, 380, 500];
+    for (const d of delays) {
+      await sleep(d);
+      if (state !== 'stopping') return;
+      show(randInt(limit));
+    }
+
+    await sleep(550);
+    if (state !== 'stopping') return;
+
+    show(randInt(limit), true);
+    state = 'done';
+    hintEl.textContent = '按空格重新开始';
+    resetBtn.classList.remove('hidden');
+  }
+
+  /* ================= 重新设置 ================= */
+  function backToSetup() {
+    clearTimeout(rollTimer);
+    state = 'idle';
+    rollArea.classList.add('hidden');
+    setup.classList.remove('hidden');
+    hintEl.textContent = '';
+    limitInput.focus();
+    limitInput.select();
+  }
+
+  /* ================= 事件 ================= */
+  startBtn.addEventListener('click', startRoll);
+  resetBtn.addEventListener('click', backToSetup);
+
+  limitInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      startRoll();
+    }
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.code !== 'Space') return;
+
+    if (state === 'rolling') {
+      e.preventDefault();
+      stopRoll();
+    } else if (state === 'done') {
+      e.preventDefault();
+      startRoll();          // 沿用同一上限，直接重新滚
+    } else if (state === 'idle') {
+      if (document.activeElement === limitInput) e.preventDefault();
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
